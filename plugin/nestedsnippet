@@ -1,1 +1,114 @@
+/*
+ スニペットをネストさせて利用する準備
+ (要らなかった模様。global $modx;)
+*/
 
+$logging=true; /* false; */
+/* $logFile = "/tmp/modx_plugin.log"; */
+$logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/logfile.log";
+
+unset($modx->config['nestedsnippet']); ///2回実行対策(いらないかも)
+
+/* 内部利用関数。 [$numの最初と $num]の最初を探す。一ペアだけ。ret:未発見 false 発見true */
+function pos_search($stext, $num, &$pos1, &$pos2)
+{ 
+    $logging=true; /* false; *//* $logFile = "/tmp/modx_plugin.log"; */
+    $logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/logfile.log";
+
+    if($logging){ file_put_contents($logFile, sprintf("pos_search start [%d][%d][spos:%d]\n" , mb_strlen($stext) , $num, mb_strpos($stext, "[".$num ) ),FILE_APPEND);};
+
+    $spos = mb_strpos($stext, '['.$num.':' );
+    if( $spos ==false ){ return false ;}
+
+    $epos = mb_strpos( $stext, ':'.$num.']', $spos);
+    if( $epos ==false ){ return false ;}
+
+    $pos1 = $spos;
+    $pos2 = $epos;
+    return true;
+};
+
+/*
+ 関数: $numのスニペットを一個だけ処理。
+ return: 処理があったら trueで、なかったら false
+*/
+function replace_single( &$stext , $num)
+{
+$logging=true; /* false; *//* $logFile = "/tmp/modx_plugin.log"; */
+$logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/logfile.log";
+
+  if($logging){ file_put_contents($logFile, sprintf("replace_single[%d][%s][%d]\n", mb_strlen($stext) ,$num, mb_strrpos("90123456789", $num )),FILE_APPEND);};  /* 一応 */
+  if( false ==  mb_strrpos('90123456789', $num ) ){
+    if($logging){ file_put_contents($logFile, sprintf("num size [%d][%d]\n" ,$num, mb_strrpos('90123456789', $num )),FILE_APPEND);};
+    return false;
+  } /* いちおうチェック*/
+
+  $pos1 = 0;
+  $pos2 = 0;
+
+  if($logging){ file_put_contents($logFile, sprintf("replace_single start[num:%d]\n",$num),FILE_APPEND);}; 
+
+  if( ! pos_search( $stext , $num, $pos1 , $pos2 ) ){
+    if($logging){file_put_contents($logFile, sprintf("replace_single not found!(%d)\n",$num),FILE_APPEND);};  /* 未処理が無かったらret */
+    return false;
+  }
+  if($logging){file_put_contents($logFile, sprintf( "find[1:%d][2:%d]\n" , $pos1, $pos2 ),FILE_APPEND);}; /* 発見＋位置 */
+
+  $a = mb_substr($stext, 0,        $pos1        );  /* [$num: 前 =a  []内部 = b :$num]後 = c*/
+  $b = mb_substr($stext, $pos1+3 , $pos2-$pos1-3);
+  $c = mb_substr($stext, $pos2+3                );
+
+  $d = str_replace('%'.$num.'%', '\'', $b);   /* %0%型を 'に差し替え */
+  if($logging){file_put_contents($logFile, sprintf( "========[%s]\n", $d), FILE_APPEND);}; /**/
+
+  $e = evo()->evalSnippets( '[['.$d.']]' );
+  if($logging){file_put_contents($logFile, sprintf( "++++++++[%s]\n", $e), FILE_APPEND);}; /* */
+
+  $stext  = $a .  $e  . $c;   /*  一個だけ処理したスニペットの結果を元の文字列に戻す */
+  if($logging){file_put_contents($logFile, sprintf( "eval size[%d][%d]\n", mb_strlen($stext), mb_strlen($d)), FILE_APPEND);}; /**/
+
+  return true;
+
+};
+
+/* ================ ここよりmain ルーチン ===========*/
+
+
+if($logging){error_log( date("[Y/m/d H:i:s]") . "nestedsnippet started\n", 3, $logFile);};
+
+if($modx->event->name !== 'OnWebPagePrerender'){
+  if($logging){error_log("event->name !== OnWebPagePrerender\n", 3, $logFile);};
+  return;
+}
+/* ここまで準備＋安全策 */
+
+  $cont0 = &$modx->documentOutput;
+  $cont1=$cont0;
+  if($logging){error_log("getParam OK\n", 3, $logFile);};
+
+/* サイズ計算用。デバッグ */
+if($logging){
+  $cont1 .= "<!-- " ;
+  $cont1 .= "nestedsnippet runninnged ";
+  $cont1 .= " size(". mb_strlen($cont1) . ")";
+  $cont1 .= " -->";
+}
+
+  for($exnum="0" ; $exnum <= "9" ; ++$exnum ){
+    if($logging){error_log("$exnum)snippet \n" , 3, $logFile);};
+    for( $cont2=0; replace_single( $cont1 , $exnum ) && $cont2<35 ; $cont2++ ){  }
+    if($logging){error_log("Find $exnum".'['.$cont2.']'."\n" , 3, $logFile);};
+  }
+
+if($logging){error_log( "OK End of nestedsnippet\n" , 3, $logFile);};
+
+/* サイズ計算用。デバッグ */
+if($logging){
+  $cont1 .= "<!-- 処理後 " ;
+  $cont1 .= "nestedsnippet runninnged ";
+  $cont1 .= " size(". mb_strlen($cont1) . ")";
+  $cont1 .= " -->";
+}
+
+$cont0=$cont1; /* 処理内容を globalに戻す */
+return;
