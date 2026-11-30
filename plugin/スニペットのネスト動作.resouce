@@ -1,1 +1,105 @@
+<h2>なんか試験</h2>
+<p>
+detail要素を使って、アコーディオン開閉できるセクションを作ってみる。<br>
+最初の一個は detailsの手書きだが、その後ろは、snippetを利用している。<br>
+<br>
+そう、本当は、snippetをネストでも処理できる様にする試験だったり。<br>
+</P>
+<h3>実装方式</h3>
+<p>
+当初はいろいろ試験するも、うまくいかない。本体側が、str_replace一括で処理しているため、
+ネストした 「&#39;」などの処理が、どうやってもうまく動かないのだ。<br>
+<br>
+そこで自前でループ処理を実行する覚悟をした。<br>
+1)プラグインで処理を行う。<br>
+2)処理順をユーザーに任せる。 &#x5b;0:～&#x5b;9: の順。<br>
+3)本体側で、nonキャッシュの &#x5b! !&#x5d;を、&#x5b&#x5b; &#x5d;&#x5d;に文字列置き換えして、evalSnippetsしてるので、マネする。<br>
+4)「&#39;」のネストは諦めた。 %0% のような文字を 「&#39;」に置き換える。さすがにこれならネストしても本体のevalSnippetsで処理できるはず。<br>
+動作より仕様側でバタバタしたものの、一応動作可能にはなった。<br>
+<br>
+この中だけで効くcssもつけて、borderとmargineをつけたので見やすくなってはいるはず。
+</P>
+
+<details name="questions" >
+  <summary >手動でhtmlに直接details</summary >
+  <p>css付けてない生details</p>
+</details>
+
+<hr>
+<style>
+#detail_test details {
+ border: 1px solid;
+ margin: 20px;
+}
+</style>
+<div id="detail_test">
+[[details? &name='test' &summary='snippet利用して' &msg='
+<p>スニペ0 ここは、pluginではなく、直接snippet利用<br>
+つまり、snippetの動作確認的な。<br>
+ついでにcssが効いてるのもチェック</p>
+']]
+<hr>
+[0:details? &name=%0%test 0%0% &summary=%0%プラグイン利用のdetails%0% &msg=%0%
+<p>スニペ1 プラグインでも動作する確認。<br>
+pluginで、後処理<br>
+OnWebPageCompleteをトリガーにして、通常snippet構文と差し替えて動作させる。<br>
+→予定変更　OnWebPagePrerender のがよさそう。<br>
+0番目の処理 0: </p>
+%0%:0]
+<hr>
+[1:details? &name=%1%test 1%1% &summary=%1%時差処理試験 1: %1% &msg=%1%
+<p>スニペ2 1:で処理させる。<br>
+開発中の手順的な？<br>
+</p>
+%1%:1]
+<hr>
+[9:details? &name=%9%test 3%9% &summary=%9%処理順9番目%9% &msg=%9%
+<p>スニペ3 処理順的には最後になる 9: の処理<br>
+まぁ普通に動くわな。<br></p>
+%9%:9]
+<hr>
+
+[3:details? &name=%3%test 3 2%3% &summary=%3%ネスト処理%3% &msg=%3%
+<p>スニペ4 ようやく本題。<br>
+スニペットのネスト処理に挑戦。ここは 3: で外側になる。</p>
+　[2:details? &name=%2%test%2% &summary=%2%ネスト処理の内側%2% &msg=%2%
+ <p>スニペ5 ここは2:の処理箇所。<br>
+ 外3: 中2: だが問題なく動作しているはず。
+ </p>
+  %2% :2]
+<p>ここはここは 3: で後半。</p>
+%3% :3]
+
+<hr>
+[0:details? &name=%0%test 0%0% &summary=%0%処理番号が同一でも、複数個所の処理が可能%0% &msg=%0%
+<p>スニペ6 0:を繰り返しても動作するかの試験<br>
+ダメだったら evalSnippetが、一個しか流せないってこと？<br>
+まぁ普通に動くか。
+</p>
+%0% :0]
+
+<hr>
+[1:details? &name=%1%test 1-1%1% &summary=%1%同じく複数個所の処理%1% &msg=%1%
+<p>1:も複数個所動作。<br>
+普通に動くか。</p>
+%1%:1]
+
+<hr>
+
+
+[1:details? &name=%1%test 3 2%1% &summary=%1%ネスト処理、中が後の版%1% &msg=%1%
+<p>この仕様=構文の作りで問題ないかの確認も。<br>
+中が先でも外が先処理でも、問題なく動作する、はず。</p>
+　[2:details? &name=%2%test%2% &summary=%2%ネスト処理、中が後%2% &msg=%2%
+ <p>外が先でも、問題なく動作。<br>
+ ネスト。外1 中2なので逆順で処理をしてるが、それ以外は普通。
+ </p>
+  %2%:2]
+<p>ここは後処理3番の後半</p>
+%1%:1]
+
+<hr>
+
+</div>
+
 
