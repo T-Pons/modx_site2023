@@ -1,0 +1,13 @@
+/*
+[[details? &name='test' &msg='
+ここに折り畳みの文章を書く。
+']]
+
+ nameがなければ htmlでも無し
+*/
+
+if( !isset($name) )    $name="";
+if( !isset($msg) )     $msg="";
+if( !isset($summary) ) $summary="";
+
+return '<details name="'.$name.'"><summary>'.$summary.'</summary>'.$msg.'</details>' ;
