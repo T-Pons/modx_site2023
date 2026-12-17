@@ -2,14 +2,16 @@
  スニペットをネストさせて利用する。
  (旧方式 global $modx;)
 */
-/* unset($modx->config['nestedsnippet']); 2回実行対策 挙動不審。 */
 
-$LL = new class {  /* Local Logger 超簡単debug用class */ 
-  public  $logging = true; /* false; */
+$LL = new class {                       /* Local Logger 超簡単debug用class */ 
+  public  $logging = false; /* true or false; */
   public  $logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/logfile.log";  /* $logFile = "/tmp/modx_plugin.log"; */
   public  $logtext = "";
 
-  public function log($msg)    { $this->log_a($msg); }  /* 関数名を直接直す。 a:ファイルに b:プレースホルダに */
+  public function log($msg)    { 
+    if( ! $this->logging ) return;
+    $this->log_a($msg);  /* 関数名をハードコーディング a:ファイルに b:プレースホルダに。まぁ簡易版なので */
+  }  
   public function log_a($msg)  { file_put_contents( $this->logFile,  $msg,  FILE_APPEND); }
   public function log_b($msg)  { $this->logtext .=$msg;   }
   function __destruct()        { global $modx; $modx->setPlaceholder( 'nestedsnippet_log' , $this->logtext );  }
@@ -18,7 +20,7 @@ $LL = new class {  /* Local Logger 超簡単debug用class */
 $LL->log( "is set ".isset($LL)."\n" );
 
 /* 内部利用関数。 [$numの最初と $num]の最初を探す。一ペアだけ。ret:未発見 false 発見true */
-$pos_search = function($stext, $num, &$pos1, &$pos2 , $LL)
+$pos_search = function($stext, $num, &$pos1, &$pos2) use($LL)
 { 
     $LL->log(sprintf("pos_search start [%d][%d][spos:%d]\n" , mb_strlen($stext) , $num, mb_strpos($stext, "[".$num ) ));
 
@@ -37,14 +39,14 @@ $pos_search = function($stext, $num, &$pos1, &$pos2 , $LL)
  関数: $numのスニペットを一個だけ処理。
  return: 処理があったら trueで、なかったら false
 */
-$replace_single = function( &$stext , $num ,$pos_search , $LL)
+$replace_single = function(&$stext , $num) use($pos_search , $LL)
 {
 
   $LL->log( "is set(in replace_single) ".isset($LL)."\n" );
 
   $LL->log( sprintf("replace_single[%d][%s][%d]\n", mb_strlen($stext) ,$num, mb_strrpos("90123456789", $num ))) ;  /* 一応 */
-  if( false ==  mb_strrpos('90123456789', $num ) ){
-    $LL->log( sprintf("num size [%d][%d]\n" ,$num, mb_strrpos('90123456789', $num )));
+  if( ! IntlChar::isdigit($num)  ){
+    $LL->log( sprintf("num size [%d][%d]\n" ,$num,  IntlChar::isdigit($num) ));
     return false;
   } /* いちおうチェック*/
 
@@ -53,7 +55,7 @@ $replace_single = function( &$stext , $num ,$pos_search , $LL)
 
   $LL->log( sprintf("replace_single start[num:%d]\n",$num) ); 
 
-  if( ! $pos_search( $stext , $num, $pos1 , $pos2 , $LL ) ){
+  if( ! $pos_search( $stext , $num, $pos1 , $pos2 ) ){
     $LL->log( sprintf("replace_single not found!(%d)\n",$num));  /* 未処理が無かったらret */
     return false;
   }
@@ -85,21 +87,22 @@ if($modx->event->name !== 'OnWebPagePrerender'){
 }
 /* ここまで準備＋安全策 */
 
-  $cont0 = &$modx->documentOutput;
-  $cont1=$cont0;
+  $work0 = &$modx->documentOutput;
+  $work  =  $modx->documentOutput; /* 作業用work */
+
   $LL->log("getParam OK\n");
 
   /* サイズ計算用。デバッグ */
   if($LL->logging){
-    $cont1 .= "<!-- " ;
-    $cont1 .= "nestedsnippet runninnged ";  
-    $cont1 .= " size(". mb_strlen($cont1) . ")";
-    $cont1 .= " -->";
+    $work .= "<!-- " ;
+    $work .= "nestedsnippet runninnged ";  
+    $work .= " size(". mb_strlen($work) . ")";
+    $work .= " -->";
   }
 
   for($exnum="0" ; $exnum <= "9" ; ++$exnum ){
     $LL->log("$exnum)snippet \n" );
-    for( $cont2=0; $replace_single( $cont1 , $exnum ,$pos_search ,$LL ) && $cont2<35 ; $cont2++ ){  }
+    for( $cont2=0; $replace_single( $work , $exnum ) && $cont2<35 ; $cont2++ ){  }
     $LL->log("Find $exnum".'['.$cont2.']'."\n");
   }
 
@@ -107,18 +110,18 @@ if($modx->event->name !== 'OnWebPagePrerender'){
 
   /* サイズ計算用。デバッグ */
   if($LL->logging){
-    $cont1 .= "<!-- 処理後 " ;
-    $cont1 .= "nestedsnippet runninnged ";
-    $cont1 .= " size(". mb_strlen($cont1) . ")";
-    $cont1 .= " -->";
+    $work .= "<!-- 処理後 " ;
+    $work .= "nestedsnippet runninnged ";
+    $work .= " size(". mb_strlen($work) . ")";
+    $work .= " -->";
   }
 
-  $cont0=$cont1; /* 処理内容を globalに戻す */
+  $work0=$work; /* 処理内容を &$modx->documentOutput; に戻す */
 
   /* 後始末。1リソースで一回呼ばれるだけなので,まぁ掃除しとこうかと。 */
   unset($replace_single); 
   unset($pos_search);
-  /* unset($modx->config['nestedsnippet']); 2回実行対策 挙動不審。 */
+
   unset($LL); /* 一応デストラクタ呼ぶ */
 
   return;
