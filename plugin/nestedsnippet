@@ -17,8 +17,6 @@ $LL = new class {                       /* Local Logger 超簡単debug用class *
   function __destruct()        { global $modx; $modx->setPlaceholder( 'nestedsnippet_log' , $this->logtext );  }
 };
 
-$LL->log( "is set ".isset($LL)."\n" );
-
 /* 内部利用関数。 [$numの最初と $num]の最初を探す。一ペアだけ。ret:未発見 false 発見true */
 $pos_search = function($stext, $num, &$pos1, &$pos2) use($LL)
 { 
@@ -44,9 +42,9 @@ $replace_single = function(&$stext , $num) use($pos_search , $LL)
 
   $LL->log( "is set(in replace_single) ".isset($LL)."\n" );
 
-  $LL->log( sprintf("replace_single[%d][%s][%d]\n", mb_strlen($stext) ,$num, mb_strrpos("90123456789", $num ))) ;  /* 一応 */
-  if( ! IntlChar::isdigit($num)  ){
-    $LL->log( sprintf("num size [%d][%d]\n" ,$num,  IntlChar::isdigit($num) ));
+  $LL->log( sprintf("replace_single[%d][%s][%d]\n", mb_strlen($stext) ,$num, strval( is_numeric($num)) )) ;  /* 一応 */
+  if( ! is_numeric($num) ){
+    $LL->log( sprintf("num size [%d][%d]\n" ,$num,  strval(is_numeric($num)) ));
     return false;
   } /* いちおうチェック*/
 
@@ -87,7 +85,6 @@ if($modx->event->name !== 'OnWebPagePrerender'){
 }
 /* ここまで準備＋安全策 */
 
-  $work0 = &$modx->documentOutput;
   $work  =  $modx->documentOutput; /* 作業用work */
 
   $LL->log("getParam OK\n");
@@ -116,7 +113,7 @@ if($modx->event->name !== 'OnWebPagePrerender'){
     $work .= " -->";
   }
 
-  $work0=$work; /* 処理内容を &$modx->documentOutput; に戻す */
+  $modx->documentOutput=$work; /* 処理内容を &$modx->documentOutput; に戻す */
 
   /* 後始末。1リソースで一回呼ばれるだけなので,まぁ掃除しとこうかと。 */
   unset($replace_single); 
