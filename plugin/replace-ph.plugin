@@ -6,11 +6,14 @@
 */
 
 $LL = new class {  /* Local Logger 超簡単debug用class */ 
-  public  $logging = true; /* false; */
-  public  $logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/logfile.log";  /* $logFile = "/tmp/modx_plugin.log"; */
+  public  $logging = false; /* true or false; */
+  public  $logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/replace-ph.log";  /* $logFile = "/tmp/modx_plugin.log"; */
   public  $logtext = "";
 
-  public function log($msg)    { $this->log_a($msg); }  /* 関数名を直接直す。 a:ファイルに b:プレースホルダに */
+  public function log($msg)    { 
+    if( ! $this->logging ) return;
+    $this->log_a($msg);  /* 関数名をハードコーディング a:ファイルに b:プレースホルダに。まぁ簡易版なので */
+  }  
   public function log_a($msg)  { file_put_contents( $this->logFile,  $msg,  FILE_APPEND); }
   public function log_b($msg)  { $this->logtext .=$msg;   }
   function __destruct()        { global $modx; $modx->setPlaceholder( 'nestedsnippet_log' , $this->logtext );  }
@@ -86,32 +89,32 @@ if($modx->event->name !== 'OnWebPagePrerender'){
 }
 /* ここまで準備＋安全策 */
 
-$cont1 = &$modx->documentOutput;
+$work = &$modx->documentOutput;
 
 $LL->log("getParam OK\n");
 
 /* サイズ計算用。デバッグ */
 if($LL->logging ){
-  $cont1 .= "<!-- " ;
-  $cont1 .= "replace-ph runninnged ";
-  $cont1 .= " size(". mb_strlen($cont1) . ")";
-  $cont1 .= " -->";
+  $work .= "<!-- " ;
+  $work .= "replace-ph runninnged ";
+  $work .= " size(". mb_strlen($work) . ")";
+  $work .= " -->";
 }
 
 
-for( $cont2=0; $replace_single( $cont1 ) && $cont2<99 ; $cont2++ ){  }
+for( $cont2=0; $replace_single( $work ) && $cont2<99 ; $cont2++ ){  }
 $LL->log("Find ".'[='.$cont2.'=]'."\n" );
 $LL->log("OK End of replace-ph\n");
 
 /* サイズ計算用。デバッグ */
 if( $LL->logging ){
-  $cont1 .= "<!-- 処理後 " ;
-  $cont1 .= "nestedsnippet runninnged ";
-  $cont1 .= " size(". mb_strlen($cont1) . ")";
-  $cont1 .= " -->";
+  $work .= "<!-- 処理後 " ;
+  $work .= "nestedsnippet runninnged ";
+  $work .= " size(". mb_strlen($work) . ")";
+  $work .= " -->";
 }
 
-/* &$modx->documentOutput=$cont1;  処理内容を globalに戻す */
+$modx->documentOutput=$work;  /*  処理内容を documentOutput=$work に戻す */
 return;
 
 /* == EOT == */
