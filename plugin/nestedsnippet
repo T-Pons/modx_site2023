@@ -3,6 +3,8 @@
  (旧方式 global $modx;)
 */
 
+$max_try = 34; /* 繰り返しの上限-1 */
+
 $LL = new class {                       /* Local Logger 超簡単debug用class */ 
   public  $logging = false; /* true or false; */
   public  $logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/logfile.log";  /* $logFile = "/tmp/modx_plugin.log"; */
@@ -14,22 +16,28 @@ $LL = new class {                       /* Local Logger 超簡単debug用class *
   }  
   public function log_a($msg)  { file_put_contents( $this->logFile,  $msg,  FILE_APPEND); }
   public function log_b($msg)  { $this->logtext .=$msg;   }
-  function __destruct()        { global $modx; $modx->setPlaceholder( 'nestedsnippet_log' , $this->logtext );  }
+  function __destruct() {
+    if( $this->logging ) {
+      global $modx; 
+      $modx->setPlaceholder( 'nestedsnippet_log' , $this->logtext );  
+    }  
+  }
 };
 
 /* 内部利用関数。 [$numの最初と $num]の最初を探す。一ペアだけ。ret:未発見 false 発見true */
 $pos_search = function($stext, $num, &$pos1, &$pos2) use($LL)
 { 
-    $LL->log(sprintf("pos_search start [%d][%d][spos:%d]\n" , mb_strlen($stext) , $num, mb_strpos($stext, "[".$num ) ));
+    $stext=' '.$stext; /* 冒頭でマッチした場合に 位置が0になり、誤判定する対処 */
+    $LL->log(sprintf("pos_search start [%d][%d][spos:%d]\n" , mb_strlen($stext) , $num, mb_strpos($stext, "[".$num )-1 ));
 
     $spos = mb_strpos($stext, '['.$num.':' );
     if( $spos ==false ){ return false ;}
 
-    $epos = mb_strpos( $stext, ':'.$num.']', $spos);
+    $epos = mb_strpos( $stext, ':'.$num.']', $spos); /* 閉じタグ。ネストや入れ子は仕様的に無視できる(利用者側が番号を変えらるため) */
     if( $epos ==false ){ return false ;}
 
-    $pos1 = $spos;
-    $pos2 = $epos;
+    $pos1 = $spos-1;
+    $pos2 = $epos-1;
     return true;
 };
 
@@ -97,9 +105,9 @@ if($modx->event->name !== 'OnWebPagePrerender'){
     $work .= " -->";
   }
 
-  for($exnum="0" ; $exnum <= "9" ; ++$exnum ){
+  for($exnum="0" ; $exnum <= "9" ; ++$exnum ){ /* 使用回数とキャスト回数から、あえて文字列で利用。 */
     $LL->log("$exnum)snippet \n" );
-    for( $cont2=0; $replace_single( $work , $exnum ) && $cont2<35 ; $cont2++ ){  }
+    for( $cont2=0; $cont2<$max_try && $replace_single( $work , $exnum )   ; $cont2++ ){  }
     $LL->log("Find $exnum".'['.$cont2.']'."\n");
   }
 
