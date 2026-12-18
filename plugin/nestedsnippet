@@ -3,7 +3,7 @@
  (旧方式 global $modx;)
 */
 
-$max_try = 34; /* 繰り返しの上限-1 */
+$max_try = 34; /* 繰り返しの上限-1。 上限を超えた場合は未処理のまま出力する。 */
 
 $LL = new class {                       /* Local Logger 超簡単debug用class */ 
   public  $logging = false; /* true or false; */
@@ -24,20 +24,19 @@ $LL = new class {                       /* Local Logger 超簡単debug用class *
   }
 };
 
-/* 内部利用関数。 [$numの最初と $num]の最初を探す。一ペアだけ。ret:未発見 false 発見true */
+/* 内部利用関数。 [$num:の最初と :$num]の最初を探す。一ペアだけ。ret:未発見 false 発見true */
 $pos_search = function($stext, $num, &$pos1, &$pos2) use($LL)
 { 
-    $stext=' '.$stext; /* 冒頭でマッチした場合に 位置が0になり、誤判定する対処 */
-    $LL->log(sprintf("pos_search start [%d][%d][spos:%d]\n" , mb_strlen($stext) , $num, mb_strpos($stext, "[".$num )-1 ));
+    $LL->log(sprintf("pos_search start [%d][%d][spos:%d]\n" , mb_strlen($stext) , $num, mb_strpos($stext, "[".$num ) ));
 
     $spos = mb_strpos($stext, '['.$num.':' );
-    if( $spos ==false ){ return false ;}
+    if( false === $spos  ){ return false ;}
 
-    $epos = mb_strpos( $stext, ':'.$num.']', $spos); /* 閉じタグ。ネストや入れ子は仕様的に無視できる(利用者側が番号を変えらるため) */
-    if( $epos ==false ){ return false ;}
+    $epos = mb_strpos( $stext, ':'.$num.']', $spos +3 ); /* 閉じタグ。ネストや入れ子は仕様的に無視できる(利用者側が番号を変えらるため) */
+    if( false === $epos  ){ return false ;}
 
-    $pos1 = $spos-1;
-    $pos2 = $epos-1;
+    $pos1 = $spos;
+    $pos2 = $epos;
     return true;
 };
 
@@ -61,7 +60,7 @@ $replace_single = function(&$stext , $num) use($pos_search , $LL)
 
   $LL->log( sprintf("replace_single start[num:%d]\n",$num) ); 
 
-  if( ! $pos_search( $stext , $num, $pos1 , $pos2 ) ){
+  if( false === $pos_search( $stext , $num, $pos1 , $pos2 ) ){
     $LL->log( sprintf("replace_single not found!(%d)\n",$num));  /* 未処理が無かったらret */
     return false;
   }
