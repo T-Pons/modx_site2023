@@ -1,0 +1,60 @@
+/*
+  tocの前処理。 H1～H6要素にidを追加する。
+  すでにidが付いている場合は要素の変更無し。
+  idが無かった場合にはidを追加する。
+  id="[aID999]" (連番で001起点) 
+*/
+$max_try = 85; /* 最大置き換え数-1。超えた場合処理は停止してそのまま出力。 */
+
+$LL = new class {  /* Local Logger 超簡単debug用class */ 
+  public  $logging = false; /* true or false; */
+  public  $logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/added-toc-id.log";  /* $logFile = "/tmp/modx_plugin.log"; */
+  public  $logtext = "";
+
+  public function log($msg)    { 
+    if( ! $this->logging ) return;
+    $this->log_a($msg);  /* 関数名をハードコーディング a:ファイルに b:プレースホルダに。出力先にあわせハードコーディング */
+  }  
+  public function log_a($msg)  { file_put_contents( $this->logFile,  $msg,  FILE_APPEND); }
+  public function log_b($msg)  { $this->logtext .=$msg;   }
+  function __destruct() { 
+    if( $this->logging ){
+      global $modx;
+      $modx->setPlaceholder( 'nestedsnippet_log' , $this->logtext );  }
+    }
+};
+
+/* ================ ここよりmain ルーチン ===========*/
+
+$LL->log( date("[Y/m/d H:i:s]") . "added-toc-id started\n" );
+
+if($modx->event->name !== 'OnWebPagePrerender'){
+  $LL->log("event->name !== OnWebPagePrerender\n");
+  return;
+}
+/* ここまで準備＋安全策 */
+
+$src_text  = &$modx->documentOutput;
+
+$LL->log("getParam OK\n");
+
+$counter = 1; /* 連番 最初は001 */
+
+$src_text = preg_replace_callback(
+        '~<h[1-6]\b(?:"[^"]*"|\'[^\']*\'|[^\'">])*>~i',
+        static function (array $matches) use (&$counter): string {
+            $tag = $matches[0];
+
+            /* id属性がすでにあれば、その要素は変更しない */
+            if (preg_match('~\s+id(?:\s*=|\s|/?>)~i', $tag)) { return $tag;  }
+
+            $id = sprintf('[aID%03d]', $counter++);
+            return substr($tag, 0, -1) . ' id="' . $id . '">';
+        },
+        $src_text
+    );
+
+$modx->documentOutput=$src_text ; /*  処理内容を documentOutput=$src_text に戻す */
+return;
+
+/* == EOT == */
