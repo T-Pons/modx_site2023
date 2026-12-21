@@ -1,0 +1,80 @@
+/*
+H1～H6要素の中を取り出しインデント付きtocを作成して [+toc_def+]に書き出す。
+処理するのは、main要素の中だけとする。
+文字の修飾は外してただのtextにする。
+H要素にidが付いている場合はa hrefでリンクとし、
+idが無い場合はただの文字列にする。　
+*/
+$max_try = 85; /* 最大置き換え数-1。超えた場合処理は停止してそのまま出力。 */
+
+$LL = new class {  /* Local Logger 超簡単debug用class */ 
+  public  $logging = false; /* true or false; */
+  public  $logFile = "/home/cf363068/cf363068.cloudfree.jp/xserver_php/applog/toc-gen.log";  /* $logFile = "/tmp/modx_plugin.log"; */
+  public  $logtext = "";
+
+  public function log($msg)    { 
+    if( ! $this->logging ) return;
+    $this->log_a($msg);  /* 関数名をハードコーディング a:ファイルに b:プレースホルダに。出力先にあわせハードコーディング */
+  }  
+  public function log_a($msg)  { file_put_contents( $this->logFile,  $msg,  FILE_APPEND); }
+  public function log_b($msg)  { $this->logtext .=$msg;   }
+  function __destruct() { 
+    if( $this->logging ){
+      global $modx;
+      $modx->setPlaceholder( 'nestedsnippet_log' , $this->logtext );  }
+    }
+};
+
+/* ================ ここよりmain ルーチン ===========*/
+
+$LL->log( date("[Y/m/d H:i:s]") . "toc-gen started\n" );
+
+if($modx->event->name !== 'OnWebPagePrerender'){
+  $LL->log("event->name !== OnWebPagePrerender\n");
+  return;
+}
+/* ここまで準備＋安全策 */
+$src_text = $modx->documentOutput;  /* toc生成元 */
+$toc_text = '';                      /* 生成したtoc */
+$rel_url  = $modx->makeUrl( $modx->documentIdentifier , $alias= '', $args= '', $scheme= 'root_rel'); /* これでも相対pathにならんの？？  */
+
+$LL->log("getParam OK\n");
+
+$dom = new DOMDocument('1.0', 'UTF-8'); /* 結局パースしないと処理できないっぽい */
+$previous = libxml_use_internal_errors(true);
+
+// UTF-8を指定してHTML断片を読み込む
+$dom->loadHTML( '<?xml encoding="UTF-8"><div>' . $src_text . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+
+libxml_clear_errors();
+libxml_use_internal_errors($previous);
+
+$xpath = new DOMXPath($dom);
+$headings = $xpath->query('//main//h1 | //main//h2 | //main//h3 | //main//h4 | //main//h5 | //main//h6');
+$lines = [];
+
+$LL->log("Hx search start\n");
+foreach ($headings as $heading) {
+  $level = (int) substr(strtolower($heading->tagName), 1);
+  $text = trim($heading->textContent);
+
+  /* 見出し内の装飾要素を除いた文字列をHTML表示用にエスケープ */
+  $label = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+  $indent = str_repeat('&nbsp;&nbsp;', $level - 1);
+
+  if ($heading->hasAttribute('id')) {
+    $id = htmlspecialchars( $heading->getAttribute('id'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
+    $label = '<a href="'.$rel_url.'#' . $id . '">' . $label . '</a>'; /* $rel_url を相対にしたいのに。 */
+  }
+
+  $lines[] = $indent . $label;
+  $LL->log("find[$label]\n");
+}
+
+$toc_text = implode("<br>\n", $lines);
+
+$modx->setPlaceholder('toc_def', $toc_text); /*  処理内容を プレースホルダー [+toc_def+] に戻す */
+$LL->log("output toc_def\n");
+return;
+
+/* == EOT == */
